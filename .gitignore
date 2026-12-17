@@ -14,3 +14,7 @@ __pycache__/
 
 # Rotating backend application logs
 /logs/
+
+# Local editor and agent settings
+.vscode/
+.github/agents/
