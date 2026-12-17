@@ -26,8 +26,7 @@ class Settings:
         key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
         site = os.getenv("CRAVELOG_SITE_URL", "http://127.0.0.1:5173").rstrip("/")
         secure = (
-            bool(os.getenv("VERCEL"))
-            or os.getenv("CRAVELOG_SECURE_COOKIES") == "1"
+            os.getenv("CRAVELOG_SECURE_COOKIES") == "1"
             or site.startswith("https://")
         )
         return cls(url, key, site, secure)
@@ -50,9 +49,7 @@ class Settings:
                 or parsed.path not in {"", "/"}
                 or (
                     parsed.scheme != "https"
-                    and not (
-                        parsed.scheme == "http" and local and not os.getenv("VERCEL")
-                    )
+                    and not (parsed.scheme == "http" and local)
                 )
             ):
                 raise HTTPException(

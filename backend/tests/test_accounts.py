@@ -37,7 +37,6 @@ PASSWORD = "a memorable test password"
 @pytest.fixture
 def service(tmp_path, monkeypatch):
     monkeypatch.setenv("CRAVELOG_LOG_DIR", str(tmp_path / "logs"))
-    monkeypatch.delenv("VERCEL", raising=False)
     calls = []
 
     def default(request):
@@ -358,15 +357,14 @@ def test_missing_configuration_fails_closed(service):
     assert not state["calls"]
 
 
-def test_vercel_forces_secure_cookies_and_rejects_http(monkeypatch):
-    monkeypatch.setenv("VERCEL", "1")
+def test_https_site_forces_secure_cookies_and_rejects_secret_keys(monkeypatch):
     monkeypatch.setenv("CRAVELOG_SECURE_COOKIES", "0")
+    monkeypatch.setenv("CRAVELOG_SITE_URL", "https://cravelog.example")
     assert Settings.from_env().secure_cookies is True
-    for key in ["sb_secret_not-allowed", "sb_publishable_test"]:
-        with pytest.raises(HTTPException):
-            Settings(
-                "http://127.0.0.1:54321", key, "https://cravelog.example", True
-            ).require()
+    with pytest.raises(HTTPException):
+        Settings(
+            "https://project.supabase.co", "sb_publishable_test", "http://cravelog.example", True
+        ).require()
     with pytest.raises(HTTPException):
         Settings(
             "https://project.supabase.co",
@@ -398,19 +396,6 @@ def test_repository_forwards_user_jwt_and_preserves_contracts(service):
     with pytest.raises(LookupError):
         repository.confirm(SUBMISSION_ID, [Candidate(id="candidate")])
     assert repository.get("invalid-uuid") is None
-
-
-def test_vercel_logging_uses_console_without_creating_local_files(
-    tmp_path, monkeypatch
-):
-    from backend.logging_config import application_logging
-
-    monkeypatch.setenv("VERCEL", "1")
-    directory = tmp_path / "must-not-be-created"
-    monkeypatch.setenv("CRAVELOG_LOG_DIR", str(directory))
-    with application_logging():
-        pass
-    assert not directory.exists()
 
 
 def test_guest_processing_needs_no_session_or_database(service, monkeypatch):
@@ -537,7 +522,6 @@ def test_default_logging_path_does_not_nest_logs_and_handlers_are_cleaned_up(tmp
     import logging
     from backend import logging_config
 
-    monkeypatch.delenv('VERCEL', raising=False)
     monkeypatch.delenv('CRAVELOG_LOG_DIR', raising=False)
     directory = tmp_path / 'logs'
     monkeypatch.setattr(logging_config, '__file__', str(tmp_path / 'backend' / 'logging_config.py'))

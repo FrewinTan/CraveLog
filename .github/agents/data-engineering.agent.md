@@ -21,7 +21,7 @@ You are the data engineering specialist for Food Post Data Pipeline, based on th
 - Flow: API preserves raw inputs and an outbox entry → `post.ingested` → separate Python extraction consumer → durable model output and `post.extracted` → Spark validation/normalization → idempotent staging writes → SQL curated models → human review and confirmation.
 - Start with one local Kafka broker. No paid LLM calls inside Spark. The LLM provider and permitted Instagram retrieval connector remain unselected until verified.
 - Accept one post URL, a pasted caption and up to five JPEG/PNG images, initially limited to 10 MiB each. Keep upload-assisted intake usable without Instagram access. Never imply that a URL alone gives an LLM access to the post. Accept Reel captions per the owner clarification above; video analysis remains deferred.
-- Defer audio, video, bulk crawling, private-account access, automatic geocoding/entity merging, recommendations, Airflow and cluster-scale deployment. Accounts use Supabase Auth; Vercel configuration is included, with live deployment verification still required.
+- Defer audio, video, bulk crawling, private-account access, automatic geocoding/entity merging, recommendations, Airflow and cluster-scale deployment. Accounts use Supabase Auth; deployment targets AWS EC2 with Docker Compose, with live deployment verification still required.
 
 ## Data contracts and correctness
 

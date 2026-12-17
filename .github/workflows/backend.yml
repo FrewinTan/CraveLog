@@ -1,4 +1,4 @@
-name: Kafka integration tests
+name: Backend, Kafka and Spark
 
 on:
   push:
@@ -9,25 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  frontend-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Test frontend and process launchers
-        run: npm run test:frontend && npm run test:scripts
-      - name: Build frontend
-        run: npm run build
-
-  kafka-tests:
+  backend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -97,7 +79,7 @@ jobs:
         run: python -m pytest backend/tests -v
 
       - name: Set up Java for Spark
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -124,47 +106,3 @@ jobs:
       - name: Stop Kafka and remove test storage
         if: always()
         run: docker compose down -v
-
-  database-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: cravelog_ci_only
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-      - name: Test schema, retries, ownership and delivery timestamps
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          for sql_file in \
-            backend/supabase/tests/bootstrap.sql \
-            backend/supabase/schema/schema.sql \
-            backend/supabase/schema/forum.sql \
-            backend/supabase/tests/ownership.sql \
-            backend/supabase/tests/outbox.sql \
-            backend/supabase/tests/delivery.sql \
-            backend/supabase/tests/extraction.sql \
-            backend/supabase/tests/publisher.sql \
-            backend/supabase/tests/forum.sql \
-            backend/supabase/tests/edit_food.sql \
-            backend/supabase/tests/forum_save.sql \
-            backend/supabase/tests/forum_edit.sql \
-            backend/supabase/tests/favorite_food.sql \
-            backend/supabase/tests/immutable_username.sql \
-            backend/supabase/tests/webhook_bootstrap.sql \
-            backend/supabase/schema/webhook_retry.sql \
-            backend/supabase/tests/webhook_retry.sql \
-            backend/supabase/schema/analytics.sql \
-            backend/supabase/tests/analytics.sql; do
-            docker exec -i "$POSTGRES_CONTAINER" \
-              psql -U postgres -v ON_ERROR_STOP=1 < "$sql_file"
-          done

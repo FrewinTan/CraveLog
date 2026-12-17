@@ -1,0 +1,54 @@
+name: Database
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: cravelog_ci_only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Test schema, retries, ownership and delivery timestamps
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for sql_file in \
+            backend/supabase/tests/bootstrap.sql \
+            backend/supabase/schema/schema.sql \
+            backend/supabase/schema/forum.sql \
+            backend/supabase/tests/ownership.sql \
+            backend/supabase/tests/outbox.sql \
+            backend/supabase/tests/delivery.sql \
+            backend/supabase/tests/extraction.sql \
+            backend/supabase/tests/publisher.sql \
+            backend/supabase/tests/forum.sql \
+            backend/supabase/tests/edit_food.sql \
+            backend/supabase/tests/forum_save.sql \
+            backend/supabase/tests/forum_edit.sql \
+            backend/supabase/tests/favorite_food.sql \
+            backend/supabase/tests/immutable_username.sql \
+            backend/supabase/tests/webhook_bootstrap.sql \
+            backend/supabase/schema/webhook_retry.sql \
+            backend/supabase/tests/webhook_retry.sql \
+            backend/supabase/schema/analytics.sql \
+            backend/supabase/tests/analytics.sql; do
+            docker exec -i "$POSTGRES_CONTAINER" \
+              psql -U postgres -v ON_ERROR_STOP=1 < "$sql_file"
+          done

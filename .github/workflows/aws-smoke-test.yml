@@ -1,0 +1,30 @@
+name: AWS deployment smoke test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aws-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install test dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Build and test the production Compose stack
+        env:
+          CRAVELOG_DOCKER_TESTS: '1'
+        run: python -m pytest backend/tests/test_aws_deployment.py -v

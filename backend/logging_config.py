@@ -12,17 +12,16 @@ from pathlib import Path
 def application_logging():
     console_handler = logging.StreamHandler()
     handlers = [console_handler]
-    if not os.getenv("VERCEL"):
-        directory = Path(os.getenv("CRAVELOG_LOG_DIR", Path(__file__).resolve().parents[1] / "logs"))
-        directory.mkdir(parents=True, exist_ok=True)
-        handlers.append(
-            RotatingFileHandler(
-                directory / "backend.log",
-                maxBytes=5 * 1024 * 1024,
-                backupCount=3,
-                encoding="utf-8",
-            )
+    directory = Path(os.getenv("CRAVELOG_LOG_DIR", Path(__file__).resolve().parents[1] / "logs"))
+    directory.mkdir(parents=True, exist_ok=True)
+    handlers.append(
+        RotatingFileHandler(
+            directory / "backend.log",
+            maxBytes=5 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8",
         )
+    )
     formatter = logging.Formatter(
         "%(asctime)sZ %(levelname)s %(name)s: %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S",
