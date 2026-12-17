@@ -11,7 +11,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -72,11 +72,14 @@ jobs:
           done
 
       - name: Run backend and Kafka tests
+        # A step limit (below the job's) keeps the log if a test hangs.
+        timeout-minutes: 8
         env:
           CRAVELOG_KAFKA_TESTS: '1'
           CRAVELOG_PIPELINE_TESTS: '1'
           CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: python -m pytest backend/tests -v
+        # Print every thread's stack if a test runs longer than 60 seconds.
+        run: python -m pytest backend/tests -v -o faulthandler_timeout=60
 
       - name: Set up Java for Spark
         uses: actions/setup-java@v6
@@ -88,6 +91,7 @@ jobs:
         run: python -m pip install -r backend/analytics/requirements.txt
 
       - name: Test Kafka to Spark to database analytics
+        timeout-minutes: 8
         env:
           CRAVELOG_SPARK_TESTS: '1'
           CRAVELOG_SPARK_DATABASE_URL: postgresql:///cravelog_test_pipeline
@@ -97,7 +101,7 @@ jobs:
         run: |
           docker exec -i "$CRAVELOG_TEST_POSTGRES_CONTAINER" \
             psql -U postgres -d cravelog_test_pipeline -v ON_ERROR_STOP=1 < backend/supabase/schema/analytics.sql
-          python -m pytest backend/tests/test_analytics.py -q -k spark
+          python -m pytest backend/tests/test_analytics.py -v -k spark -o faulthandler_timeout=120
 
       - name: Show Kafka logs if a step failed
         if: failure()
