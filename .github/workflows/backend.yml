@@ -71,15 +71,103 @@ jobs:
               psql -U postgres -d cravelog_test_pipeline -v ON_ERROR_STOP=1 < "$sql_file"
           done
 
-      - name: Run backend and Kafka tests
-        # A step limit (below the job's) keeps the log if a test hangs.
-        timeout-minutes: 8
+      # TEMPORARY DIAGNOSTIC: one step per test file, so the step left
+      # "in progress" names the file that hangs even if no log is uploaded.
+      - name: Record runner resources in the background
+        run: |
+          nohup bash -c 'while true; do echo "== $(date -u +%T)"; free -m | sed -n 2,3p; df -h / | tail -1; ps -eo pid,rss,pcpu,etime,args --sort=-rss | head -6; sleep 15; done' > /tmp/resources.log 2>&1 &
+
+      - name: "Diag test_accounts"
+        timeout-minutes: 3
         env:
           CRAVELOG_KAFKA_TESTS: '1'
           CRAVELOG_PIPELINE_TESTS: '1'
           CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        # Print every thread's stack if a test runs longer than 60 seconds.
-        run: python -m pytest backend/tests -v -o faulthandler_timeout=60
+        run: python -m pytest backend/tests/test_accounts.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_session_cache"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_session_cache.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_forum"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_forum.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_kafka_producer"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_kafka_producer.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_outbox_publisher"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_outbox_publisher.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_publisher_webhook"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_publisher_webhook.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_extraction_worker"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_extraction_worker.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_pipeline"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_pipeline.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_analytics"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_analytics.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_kafka"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_kafka.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: "Diag test_async_pipeline"
+        timeout-minutes: 3
+        env:
+          CRAVELOG_KAFKA_TESTS: '1'
+          CRAVELOG_PIPELINE_TESTS: '1'
+          CRAVELOG_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/tests/test_async_pipeline.py -v -o faulthandler_timeout=60 -p no:cacheprovider
+
+      - name: Show runner resources
+        if: always()
+        run: cat /tmp/resources.log || true
 
       - name: Set up Java for Spark
         uses: actions/setup-java@v6
