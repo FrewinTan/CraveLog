@@ -1,0 +1,11 @@
+[Unit]
+Description=Update CraveLog notebook insights hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+Unit=cravelog-analytics.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,24 @@
+{
+  "name": "cravelog",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "dev:backend": "node scripts/dev.mjs --backend-only",
+    "dev:worker": "node scripts/worker.mjs",
+    "dev:publisher": "node scripts/worker.mjs publisher",
+    "dev:analytics": "node scripts/worker.mjs analytics",
+    "dev:workers": "node scripts/worker.mjs all",
+    "dev:all": "node scripts/dev.mjs --workers",
+    "build": "npm run build --workspace frontend",
+    "preview": "npm run preview --workspace frontend",
+    "test": "npm run test:frontend && npm run test:backend && npm run test:scripts",
+    "test:frontend": "npm run test --workspace frontend",
+    "test:backend": "backend/.venv/bin/python -m pytest backend/tests -q",
+    "test:scripts": "node --test scripts/tests/*.test.mjs"
+  }
+}

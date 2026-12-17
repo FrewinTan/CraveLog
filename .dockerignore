@@ -1,0 +1,17 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/dist
+**/*.pyc
+**/*.log*
+**/.env
+**/.env.*
+**/.git
+logs
+backend/logs
+backend/tests
+backend/supabase/tests
+frontend/tests
+test-results
+.DS_Store

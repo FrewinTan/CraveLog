@@ -1,0 +1,14 @@
+[Unit]
+Description=CraveLog scheduled Spark analytics
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Change this path if the repository lives elsewhere.
+WorkingDirectory=/home/ubuntu/CraveLog
+ExecStart=/usr/bin/docker compose --profile analytics run --rm --no-deps -T --name cravelog-analytics-job analytics
+ExecStopPost=-/usr/bin/docker stop -t 30 cravelog-analytics-job
+TimeoutStartSec=45min
+TimeoutStopSec=45s

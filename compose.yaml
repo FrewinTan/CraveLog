@@ -1,0 +1,166 @@
+name: cravelog
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '2'
+
+x-python: &python
+  image: cravelog-python:local
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile.backend
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: *logging
+
+x-worker-env: &worker-env
+  SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL}
+  SUPABASE_WORKER_KEY: ${SUPABASE_WORKER_KEY:?Set SUPABASE_WORKER_KEY}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+services:
+  kafka:
+    image: apache/kafka:4.2.2
+    restart: unless-stopped
+    mem_limit: 2g
+    logging: *logging
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_RETENTION_BYTES: 1073741824
+      KAFKA_LOG_SEGMENT_BYTES: 33554432
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: [CMD, bash, -c, 'exec 3<>/dev/tcp/127.0.0.1/9092']
+      interval: 30s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  topic-init:
+    image: apache/kafka:4.2.2
+    restart: on-failure:5
+    mem_limit: 256m
+    logging: *logging
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_HEAP_OPTS: -Xms32m -Xmx128m
+    entrypoint: [bash, -ec]
+    command:
+      - |
+        for topic in post.ingested food.saved; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+
+  api:
+    <<: *python
+    mem_limit: 512m
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Set SUPABASE_PUBLISHABLE_KEY}
+      CRAVELOG_SITE_URL: https://${CRAVELOG_DOMAIN:?Set CRAVELOG_DOMAIN to your hostname}
+      CRAVELOG_SECURE_COOKIES: '1'
+    volumes:
+      - api-logs:/app/logs
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 15s
+
+  publisher:
+    <<: *python
+    mem_limit: 384m
+    command: [python, -m, backend.kafka.outbox_publisher]
+    environment:
+      <<: *worker-env
+      CRAVELOG_PUBLISHER_MODE: webhook
+      CRAVELOG_PUBLISHER_HOST: 0.0.0.0
+      CRAVELOG_WEBHOOK_SECRET: ${CRAVELOG_WEBHOOK_SECRET:?Set CRAVELOG_WEBHOOK_SECRET}
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      start_period: 15s
+
+  extraction:
+    <<: *python
+    mem_limit: 512m
+    command: [python, -m, backend.kafka.extraction_worker]
+    environment:
+      <<: *worker-env
+      KAFKA_EXTRACTION_GROUP: cravelog-extraction-v1
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+
+  analytics:
+    profiles: [analytics]
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.spark
+    init: true
+    restart: 'no'
+    mem_limit: 2g
+    cpus: 1
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+    environment:
+      <<: *worker-env
+      SPARK_LOCAL_IP: 127.0.0.1
+      CRAVELOG_SPARK_CHECKPOINT: ${CRAVELOG_SPARK_CHECKPOINT:-/data/checkpoint}
+    volumes:
+      - spark-data:/data
+      - spark-ivy:/home/app/.ivy2
+    depends_on:
+      topic-init:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    mem_limit: 128m
+    logging: *logging
+    environment:
+      CRAVELOG_DOMAIN: ${CRAVELOG_DOMAIN}
+    ports: ['80:80', '443:443']
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  kafka-data:
+  api-logs:
+  caddy-data:
+  caddy-config:
+  spark-data:
+  spark-ivy:

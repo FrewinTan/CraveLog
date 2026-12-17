@@ -1,0 +1,5 @@
+# Optional job only. Do not install Spark into the API/extraction environment.
+pyspark==4.0.4
+py4j==0.10.9.9
+httpx==0.28.1
+confluent-kafka==2.16.2

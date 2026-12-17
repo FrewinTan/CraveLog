@@ -1,0 +1,13 @@
+FROM python:3.13-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app \
+    JAVA_HOME=/usr/lib/jvm/default-java
+RUN apt-get update && apt-get install -y --no-install-recommends default-jre-headless procps \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY backend/analytics/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
+    && useradd --create-home app && mkdir /data /home/app/.ivy2 \
+    && chown -R app:app /data /home/app/.ivy2
+COPY --chown=app:app backend ./backend
+USER app
+CMD ["spark-submit", "--master", "local[1]", "--driver-memory", "768m", "--conf", "spark.jars.ivy=/home/app/.ivy2", "--packages", "org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.4", "/app/backend/analytics/job.py"]
